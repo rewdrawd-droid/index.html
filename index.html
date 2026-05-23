@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Maqam Detector</title>
+</head>
+<body style="text-align:center;font-family:Arial">
+
+<h2>🎵 Maqam Detector</h2>
+
+<button onclick="startMic()">🎙️ Start Mic</button>
+<button onclick="stopMic()">⛔ Stop</button>
+
+<h3 id="r">Ready</h3>
+
+<script>
+let a,i,m,d,r=false,n=[];
+
+function startMic(){
+document.getElementById('r').innerText='🎙️ mic...';
+
+navigator.mediaDevices.getUserMedia({audio:true})
+.then(s=>{
+a=new (window.AudioContext||window.webkitAudioContext)();
+a.resume();
+i=a.createAnalyser();
+m=a.createMediaStreamSource(s);
+m.connect(i);
+i.fftSize=2048;
+d=new Uint8Array(i.frequencyBinCount);
+r=true;n=[];
+go();
+})
+.catch(()=>document.getElementById('r').innerText='❌ mic blocked');
+}
+
+function stopMic(){
+r=false;
+document.getElementById('r').innerText=detect(n);
+}
+
+function f(x){
+let t=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+return t[Math.round(12*(Math.log(x/440)/Math.log(2)))+9%12];
+}
+
+function go(){
+if(!r)return;
+i.getByteFrequencyData(d);
+let m=0;
+for(let j=1;j<d.length;j++)if(d[j]>d[m])m=j;
+let fr=m*(a.sampleRate/i.fftSize);
+if(fr>80&&fr<2000)n.push(f(fr));
+setTimeout(go,250);
+}
+
+function detect(n){
+let c={};
+n.forEach(x=>c[x]=(c[x]||0)+1);
+
+let t=Object.keys(c).reduce((a,b)=>c[a]>c[b]?a:b,'C');
+
+let mks={
+Bayat:["D","D#","F","G","A","A#","C"],
+Hijaz:["D","D#","F#","G","A","A#","C"],
+Rast:["C","D","E","F","G","A","B"],
+Nahawand:["C","D","D#","F","G","G#","A#"]
+};
+
+let best='Unknown',bs=0;
+
+for(let k in mks){
+let s=0;
+mks[k].forEach(x=>{
+if(n.includes(x))s++;
+if(x==t)s+=2;
+});
+if(s>bs){bs=s;best=k}
+}
+
+return best;
+}
+</script>
+
+</body>
+</html>
